@@ -1,0 +1,748 @@
+{
+  "name": "Sonido & Producción Aura - Agente RAG Cotizaciones",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cotizacion-eventos-aura",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ebceeca8-7740-4d37-9d4a-ecfdc08f5dbc",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        -96
+      ],
+      "webhookId": "28be730c-73df-47a8-8f65-be0ea229e7c7"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-email",
+              "leftValue": "={{ $json.body.cliente_email }}",
+              "rightValue": "@",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-consulta",
+              "leftValue": "={{ $json.body.consulta }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "08b8d9d7-0a31-4b1c-9a4c-ec34deb7956b",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -304,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1lnCdJJvNCEpHevw0LHhkqPSZyrOxqVRWaMkaduZtxkM",
+          "mode": "list",
+          "cachedResultName": "Eventos_Aura_Operaciones",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1lnCdJJvNCEpHevw0LHhkqPSZyrOxqVRWaMkaduZtxkM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1424709570,
+          "mode": "list",
+          "cachedResultName": "Disponibilidad",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1lnCdJJvNCEpHevw0LHhkqPSZyrOxqVRWaMkaduZtxkM/edit#gid=1424709570"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "fecha",
+              "lookupValue": "={{ $('Webhook').item.json.body.fecha_evento }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5933d707-7217-4edb-b1ff-5820e7f69f87",
+      "name": "Get row(s) in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -80,
+        -192
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kpCVcaEuKUuvHfft",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=10.2469&longitude=-67.5958&daily=precipitation_probability_max,temperature_2m_max&timezone=America%2FCaracas",
+        "options": {}
+      },
+      "id": "4c9447ec-d8c5-4299-b63b-01cc66873d43",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        144,
+        -192
+      ],
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analiza esta solicitud de evento para Sonido & Producción Aura C.A. (Maracay, Venezuela).\n\nDatos del cliente:\n- Nombre: {{ $('Webhook').item.json.body.cliente_nombre || 'No indicado' }}\n- Email: {{ $('Webhook').item.json.body.cliente_email }}\n- Fecha del evento: {{ $('Webhook').item.json.body.fecha_evento || 'No indicada' }}\n- Tipo de espacio: {{ $('Webhook').item.json.body.tipo_espacio || 'No indicado' }}\n- Consulta: {{ $('Webhook').item.json.body.consulta }}\n\nDisponibilidad actual en calendario:\n{{ JSON.stringify($('Get row(s) in sheet').all().map(i => i.json)) }}\n\nPronóstico de clima en Maracay:\n{{ JSON.stringify($('HTTP Request').item.json.daily) }}\n\nConsulta siempre tu herramienta de políticas (Vector Store) antes de responder para aplicar tarifas, paquetes, reglas de lluvia/exterior y políticas de cancelación.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Eres el asistente comercial y de producción de Sonido & Producción Aura C.A. en Maracay, Venezuela. Responde en español profesional, claro y amable. Usa obligatoriamente la herramienta de políticas para validar precios, paquetes, requisitos de toldo/planta eléctrica en exteriores (especialmente si hay probabilidad de lluvia) y condiciones de reserva. Si la fecha está ocupada o es un evento complejo/masivo fuera de paquetes estándar, usa accion 'escalar_a_productor'. Si faltan datos clave (como fecha o tipo de espacio) para cotizar, usa 'solicitar_datos'. Si todo está claro y disponible, usa 'cotizar_y_confirmar'."
+        }
+      },
+      "id": "bddd9d8c-e4e9-4077-86ed-b4496092fc88",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        400,
+        -192
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-lite-latest",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "07ad27f8-52ae-4ee2-83a5-224373b8c0de",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        272,
+        48
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "vd1lRgP69Nu3JsBi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "politicas_aura_rag",
+        "toolDescription": "Consulta las políticas de paquetes, tarifas de sonido y DJ, requisitos de eventos al aire libre (toldo y planta eléctrica) y condiciones de cancelación de Sonido & Producción Aura C.A.",
+        "memoryKey": "aura_politicas_rag"
+      },
+      "id": "1b8d9db2-498b-4080-a1a4-704af7dd395f",
+      "name": "Simple Vector Store",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        48
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "02415a72-be77-497a-9ce5-34da954158b0",
+      "name": "Embeddings Google Gemini",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        480,
+        224
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "vd1lRgP69Nu3JsBi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"accion\": {\n      \"type\": \"string\",\n      \"enum\": [\"cotizar_y_confirmar\", \"solicitar_datos\", \"escalar_a_productor\"]\n    },\n    \"prioridad\": {\n      \"type\": \"string\",\n      \"enum\": [\"baja\", \"media\", \"alta\"]\n    },\n    \"respuesta_cliente\": {\n      \"type\": \"string\"\n    },\n    \"motivo_decision\": {\n      \"type\": \"string\"\n    },\n    \"resumen_corto\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"accion\",\n    \"prioridad\",\n    \"respuesta_cliente\",\n    \"motivo_decision\",\n    \"resumen_corto\"\n  ]\n}",
+        "autoFix": true
+      },
+      "id": "9ad4a43c-f545-4058-9a30-5682d92a1109",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        816,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1lnCdJJvNCEpHevw0LHhkqPSZyrOxqVRWaMkaduZtxkM",
+          "mode": "list",
+          "cachedResultName": "Eventos_Aura_Operaciones",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1lnCdJJvNCEpHevw0LHhkqPSZyrOxqVRWaMkaduZtxkM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1638134474,
+          "mode": "list",
+          "cachedResultName": "Leads_Procesados",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1lnCdJJvNCEpHevw0LHhkqPSZyrOxqVRWaMkaduZtxkM/edit#gid=1638134474"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ \"AURA-\" + $now.toFormat(\"yyyyMMdd-HHmmss\") }}",
+            "fecha_evento": "={{ $('Webhook').item.json.body.fecha_evento }}",
+            "cliente_nombre": "={{ $('Webhook').item.json.body.cliente_nombre }}",
+            "cliente_email": "={{ $('Webhook').item.json.body.cliente_email }}",
+            "decision_agente": "={{ $json.output.accion || $json.accion || \"escalar_a_productor\" }}",
+            "prioridad": "={{ $json.output.prioridad || $json.prioridad || \"media\" }}",
+            "resumen_respuesta": "={{ $json.output.resumen_corto || $json.resumen_corto || $json.output.resumen_respuesta || $json.resumen_respuesta }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_evento",
+              "displayName": "fecha_evento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cliente_nombre",
+              "displayName": "cliente_nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cliente_email",
+              "displayName": "cliente_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_agente",
+              "displayName": "decision_agente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "prioridad",
+              "displayName": "prioridad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resumen_respuesta",
+              "displayName": "resumen_respuesta",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "684acc07-a636-420d-b783-69e8b0bb1720",
+      "name": "Append row in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        -192
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kpCVcaEuKUuvHfft",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Webhook').item.json.body.cliente_email }}",
+        "subject": "=Sonido & Producción Aura — Respuesta a tu solicitud ({{ $('Webhook').item.json.body.fecha_evento || 'Consulta' }})",
+        "emailType": "text",
+        "message": "={{ $('AI Agent').item.json.output.respuesta_cliente }}",
+        "options": {}
+      },
+      "id": "2de7a303-5781-4e6f-975e-08b423464253",
+      "name": "Send a message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1024,
+        -192
+      ],
+      "webhookId": "be34d891-b295-4da3-8b73-e4c1ad4e59ba",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "SiMJY2FdhrUwrMgZ",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"estado\": \"procesado\",\n  \"accion\": \"{{ $('AI Agent').item.json.output.accion }}\",\n  \"prioridad\": \"{{ $('AI Agent').item.json.output.prioridad }}\"\n}",
+        "options": {}
+      },
+      "id": "417472e5-7c5c-43b1-afbc-9d9f5e12b86e",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1232,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"estado\": \"rechazado\",\n  \"motivo\": \"Falta cliente_email válido o consulta\"\n}",
+        "options": {}
+      },
+      "id": "faffbae5-cc66-4070-b1ea-808af33747ba",
+      "name": "Respond Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -80,
+        32
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d4875f67-7180-42f6-a32a-cdc93a0cc25c",
+      "name": "Cargar Políticas RAG",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -528,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": "aura_politicas_rag"
+      },
+      "id": "f5aa3237-6424-44e9-a331-8e0ce62ac813",
+      "name": "Insertar en Vector Store",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [
+        -288,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "POLÍTICAS Y TARIFAS - SONIDO & PRODUCCIÓN AURA C.A. (MARACAY, VENEZUELA)\n\n1. PAQUETES Y TARIFAS:\n- Paquete Básico (hasta 80 personas, interiores): $250 USD. Incluye 2 cabinas activas 15\", consola DJ, 1 micrófono inalámbrico, 4 luces PAR LED y operador/DJ por 5 horas.\n- Paquete Fiesta / Corporativo (80 a 200 personas): $480 USD. Incluye 2 cabinas + 2 subgraves 18\", truss de iluminación móvil (4 cabezas móviles + máquina de humo), 2 micrófonos inalámbricos y DJ por 6 horas.\n- Paquete Gran Formato / Bodas (200 a 400 personas): $850 USD. Sistema Line Array, iluminación arquitectónica y robótica completa, microfonía profesional y técnico dedicado por 7 horas.\n- Hora adicional de servicio: $50 USD.\n\n2. REQUISITOS PARA EVENTOS AL AIRE LIBRE Y CLIMA:\n- Todo evento en exterior requiere obligatoriamente toldo o techo impermeable cubriendo cabina de DJ, consolas y rack de potencia.\n- Si la probabilidad de lluvia supera el 40%, el cliente debe confirmar toldo cerrado lateralmente; de lo contrario el evento se reprograma sin penalidad o se escala a producción.\n- Para paquetes Fiesta o Gran Formato en locaciones sin acometida eléctrica certificada (220V/110V estable), se requiere planta eléctrica silenciosa (costo adicional $120 USD si la provee Aura).\n\n3. RESERVAS, PAGOS Y CANCELACIONES:\n- Reserva de fecha: 50% de anticipo al aprobar cotización; 50% restante 48 horas antes del evento.\n- Cancelación con más de 15 días de anticipación: reembolso del 80% del anticipo o crédito completo para nueva fecha.\n- Cancelación con menos de 7 días: anticipo no reembolsable (transferible a otra fecha sujeta a disponibilidad).\n- Eventos con más de 400 invitados, bandas en vivo con rider técnico propio o fechas ya marcadas como OCUPADO en disponibilidad deben escalarse a un productor humano.",
+        "options": {}
+      },
+      "id": "25676050-6d0f-4eca-b71c-de88cc315204",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        -464,
+        592
+      ],
+      "id": "7a03f87b-a7cb-4319-b59a-1d7d3faeb0f3",
+      "name": "Recursive Character Text Splitter"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-lite-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        752,
+        256
+      ],
+      "id": "d2bd16ff-915f-4743-a67e-51adf253ddd0",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "vd1lRgP69Nu3JsBi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        320
+      ],
+      "id": "4b474ae6-68d7-445b-93f6-2f5151b2ab25",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "sendTo": "gabrielmorantes@gmail.com",
+        "subject": "Error en flujo n8n - Aura",
+        "message": "Se detectó un error en la ejecución del flujo de cotizaciones de Sonido & Producción Aura C.A. Revisar el historial de ejecuciones en n8n.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1232,
+        320
+      ],
+      "id": "17e2b2f7-dcd4-49d8-8a37-d67439644aa2",
+      "name": "Send a message1",
+      "webhookId": "c555edc0-b33a-473a-a085-2ca526583c93",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "SiMJY2FdhrUwrMgZ",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "headers": {
+            "host": "gabrielmorantesu.app.n8n.cloud",
+            "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+            "content-length": "228",
+            "accept": "*/*",
+            "accept-encoding": "gzip, br",
+            "accept-language": "en-US,en;q=0.9",
+            "cdn-loop": "cloudflare; loops=1; subreqs=1",
+            "cf-connecting-ip": "186.14.153.28",
+            "cf-ew-via": "15",
+            "cf-ipcountry": "VE",
+            "cf-ray": "a63a85cb2e3206e7-MIA",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "cf-worker": "n8n.cloud",
+            "content-type": "application/json",
+            "cookie": "rl_page_init_referrer=RudderEncrypt%3AU2FsdGVkX1%2Fzy0AthtWChJNrftigz92uxNDNaNKbCA0%3D; _fbp=fb.1.1796040670097.749705237102727940; _gcl_aw=GCL.1796040663.Cj0KCQiA2rTYBhDKARIsAG12UanKWa-_ggfVO1k6vJ6bIPpdAvWcIVVox-I3oSReJX4KMbsU-aPct_waAuLvEALw_wcB; _gcl_au=1.1.1894083997.1796040663; _ga=GA1.1.2020285779.1795565800; _ga_0SC4FF2FH9=GS2.1.s1796040663$o2$g1$t1796040835$j12$l0$h0; rl_anonymous_id=RudderEncrypt%3AU2FsdGVkX1%2FOevyCQrF4pAPPcobHtrLC%2B5pcCnJTKnTkacW1j0fCRJRlqXTT7rvXs7ofOD2vCHLnLasXvDWeaA%3D%3D; rl_user_id=RudderEncrypt%3AU2FsdGVkX19nFnVVynEuUdlu%2BBIlxXxknh4gRHOoCc2MW2ggHt4r1XJQ8Prua3r9Yeqex5gup6BhUCIBdxSZ0HkiUY%2FozTwWtRAWkS8gzW%2Fre%2BV2fbYW7660k4wg4Q25Hd3d8WgC%2BytU0Pn2d7sln0sZdq8Sq9LhjVSlVdUgGFY%3D; rl_trait=RudderEncrypt%3AU2FsdGVkX19H%2Be2Oxx07GgKh68R2vqi0o9uEZ0fJTxcWfxjbnamprqoFIZ%2B1JS1pRbizMEFpwvSAHx9lO1QNE92BRYAIWWO4rbnxkt3glsMeHe5PDSgAFSgRMddDmXYTV5WLeIFldJJHpRTGzpoo5XnfM1qlm7i0QFPyO%2BfHTzDMDuGbTtbroM%2B8ylqzG4BGgYpX1c3aFpO4diU%2BT6j9VYhMMAVl2OkuJ6PCx04ms14%3D; n8n_anonymous_id=083cee7f-be8c-447f-aba5-787b73ceeea3; ph_phc_kMstNfAgBcBkWSh6KdsgN09heqqNe5VNmalHP1Ni9Q4_posthog=%7B%22%24device_id%22%3A%2201a21350-d3cd-70dc-aacf-333abee16338%22%2C%22distinct_id%22%3A%22fd6d164f112b5f076298ee43934a99563d553ca9cf0da2c0c59691e32a7e6c67%2359d28d71-ce21-49a3-8036-290ed00540d8%22%2C%22%24sesid%22%3A%5B1796216499944%2C%2201a236b4-5725-7888-bbbd-495c30a8fa55%22%2C1796214118181%5D%2C%22%24epp%22%3Atrue%2C%22%24initial_person_info%22%3A%7B%22r%22%3A%22https%3A%2F%2Fgabrielmorantes.app.n8n.cloud%2Fsignin%22%2C%22u%22%3A%22https%3A%2F%2Fgabrielmorantes.app.n8n.cloud%2Fsignin%22%7D%2C%22%24user_state%22%3A%22identified%22%7D; rl_session=RudderEncrypt%3AU2FsdGVkX19EUQ%2BXx2SWEjhIP8PTn3jfibmPikfY%2FM5dxU2Zf65FzOkrxBv6aOaWsqE7PZt3sqVrm0L1Zia0OuoKPl5hZqoTjTt1AZg0Cf331DkcuNQKwDB1EKMaCnXUMj1hNnSmnUn%2FYdRFz9hVwg%3D%3D",
+            "origin": "https://gabrielmorantesu.app.n8n.cloud",
+            "priority": "u=1, i",
+            "referer": "https://gabrielmorantesu.app.n8n.cloud/workflow/WTfp0HaVZaQgJ1SV",
+            "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": "\"Windows\"",
+            "sec-fetch-dest": "empty",
+            "sec-fetch-mode": "cors",
+            "sec-fetch-site": "same-origin",
+            "x-forwarded-for": "186.14.153.28, 108.162.210.160",
+            "x-forwarded-host": "gabrielmorantesu.app.n8n.cloud",
+            "x-forwarded-port": "443",
+            "x-forwarded-proto": "https",
+            "x-forwarded-server": "traefik-prod-users-swc-32-597bdcddb5-d6s4w",
+            "x-is-trusted": "yes",
+            "x-posthog-distinct-id": "fd6d164f112b5f076298ee43934a99563d553ca9cf0da2c0c59691e32a7e6c67#59d28d71-ce21-49a3-8036-290ed00540d8",
+            "x-posthog-session-id": "01a236b4-5725-7888-bbbd-495c30a8fa55",
+            "x-posthog-window-id": "01a236b4-5726-7053-a829-dbdde2758b1e",
+            "x-real-ip": "186.14.153.28"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "cliente_nombre": "Carlos Mendoza",
+            "cliente_email": "gabrielmorantes@gmail.com",
+            "fecha_evento": "2026-12-19",
+            "tipo_evento": "Boda corporativa",
+            "consulta": "Necesito cotización de sonido e iluminación para 150 personas en Maracay"
+          },
+          "webhookUrl": "https://gabrielmorantesu.app.n8n.cloud/webhook-test/cotizacion-eventos-aura",
+          "executionMode": "test"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          },
+          {
+            "node": "Insertar en Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cargar Políticas RAG": {
+      "main": [
+        [
+          {
+            "node": "Insertar en Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Insertar en Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "dae0fd28-05cc-4913-b8c0-fd829e9fec3a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fd6d164f112b5f076298ee43934a99563d553ca9cf0da2c0c59691e32a7e6c67"
+  },
+  "nodeGroups": [],
+  "id": "WTfp0HaVZaQgJ1SV",
+  "tags": []
+}
