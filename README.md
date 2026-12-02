@@ -31,7 +31,7 @@ Se utiliza **n8n Cloud** junto con modelos alojados en la nube (**Google Gemini*
 ## 6. Evidencias de ejecución
 A continuación se muestra la ejecución completa del flujo en n8n:
 
-![Ejecución exitosa en n8n](capturas/ejecucion-exitosa.png)
+![Ejecución exitosa en n8n](ejecucion_exitosa.png)
 
 ## 7. System Prompt del agente
 ```text
